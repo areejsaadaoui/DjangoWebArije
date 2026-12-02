@@ -8,3 +8,7 @@ wheels/
 
 # Virtual environments
 .venv
+
+db.sqlite3
+db_3A26.sqlite3
+media/

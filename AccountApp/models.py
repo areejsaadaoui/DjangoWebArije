@@ -1,50 +1,70 @@
-from django.db import models
 from django.contrib.auth.models import AbstractUser
-from django.utils import timezone
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator
+from django.core.validators import MinLengthValidator, RegexValidator
+from django.db import models
+from django.utils import timezone
 
 
 class User(AbstractUser):
+    """Modèle utilisateur personnalisé : point d'extension du projet."""
     pass
 
 
-class Doctor(User):
-    license_number = models.CharField(max_length=6, unique=True)
-    phone = models.CharField(max_length=8)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-    specialities = models.ManyToManyField('Speciality', related_name='doctors')
+# --- Validateurs -------------------------------------------------------------
+phone_validator = RegexValidator(
+    regex=r'^\d{8}$',
+    message='Le numéro de téléphone doit contenir exactement 8 chiffres.',
+)
+
+national_id_validator = RegexValidator(
+    regex=r'^\d{8}$',
+    message='Le CIN doit contenir exactement 8 chiffres.',
+)
+
+
+def validate_past_date(value):
+    """La date de naissance doit être antérieure à la date du jour."""
+    if value >= timezone.localdate():
+        raise ValidationError('La date de naissance doit être antérieure à aujourd\'hui.')
+
+
+# --- Modèles -----------------------------------------------------------------
+class Specialty(models.Model):
+    name = models.CharField(max_length=255)
+
     class Meta:
-            verbose_name="Doctor"
-            verbose_name_plural="Doctors"
+        verbose_name = "Specialty"
+        verbose_name_plural = "Specialties"
+
+    def __str__(self):
+        return self.name
 
 
-number_validator = RegexValidator(regex=r'^\d{8}$', message='Phone number must be 8 digits')
+class Doctor(User):
+    # Héritage multi-tables : username, password, email, first_name, last_name
+    # sont hérités de User (lien user_ptr) et ne sont pas redéclarés.
+    license_number = models.CharField(
+        max_length=6,
+        unique=True,
+        validators=[MinLengthValidator(6)],
+    )
+    phone = models.CharField(max_length=8, validators=[phone_validator])
+    specialties = models.ManyToManyField(Specialty, related_name='doctors')
 
-
-def validate_birth_date(v):
-    if v >= timezone.localdate():
-        raise ValidationError('Birth date cannot be in the future.')
+    class Meta:
+        verbose_name = "Doctor"
+        verbose_name_plural = "Doctors"
 
 
 class Patient(User):
-    national_id = models.CharField(max_length=8, unique=True, validators=[number_validator])
-    phone = models.CharField(max_length=8, validators=[number_validator])
-    birth_date = models.DateField(validators=[validate_birth_date])
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-    class Meta:
-            verbose_name="Patient"
-            verbose_name_plural="Patients"
+    national_id = models.CharField(
+        max_length=8,
+        unique=True,
+        validators=[national_id_validator],
+    )
+    phone = models.CharField(max_length=8, validators=[phone_validator])
+    birth_date = models.DateField(validators=[validate_past_date])
 
-
-class Speciality(models.Model):
-    name = models.CharField(max_length=255)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
     class Meta:
-        verbose_name="Speciality"
-        verbose_name_plural="Specialities"
-    def __str__(self):
-        return self.name
+        verbose_name = "Patient"
+        verbose_name_plural = "Patients"
