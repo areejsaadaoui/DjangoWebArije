@@ -1,0 +1,9 @@
+<h1>List of Specialties</h1>
+<ul>
+{% for speciality in specialties %}
+    <li><a href="{% url 'detailSpecialty' id=speciality.id %}">{{ speciality.name }}</a></li>
+{% empty %}
+    <li>No specialties yet.</li>
+{% endfor %}
+</ul>
+<a href="{% url 'createSpecialty' %}">+ Add a specialty</a>
